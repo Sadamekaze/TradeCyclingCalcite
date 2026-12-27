@@ -54,3 +54,7 @@ For Calcite Studio, configure the repository secret CALCITE_CREATOR_KEY and set 
 ## Credits
 
 [Max Henkel](https://github.com/henkelmax) created the original Trade Cycling mod. TradeCyclingCalcite provides the server-side compatibility layer for Calcite.
+
+## License
+
+TradeCyclingCalcite is licensed under [GPL-3.0-only](LICENSE.md).

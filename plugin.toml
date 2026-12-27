@@ -1,11 +1,12 @@
 id = "trade_cycling"
 name = "Trade Cycling Bridge"
-version = "0.1.0"
+version = "0.1.1"
 api_version = "1.37"
 protocol = [779]
 capabilities = ["modded_clients", "world_write"]
 
 [directory]
+license = "GPL-3.0-only"
 summary = "Use the Trade Cycling mod by Max Henkel on Calcite servers"
 category = "gameplay"
 tags = ["villagers", "trading", "compatibility"]

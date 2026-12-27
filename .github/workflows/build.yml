@@ -51,7 +51,7 @@ jobs:
           calx check src/main/trade_cycling.calx
           calx build --target wasm32 --release src/main/trade_cycling.calx -o ../package/plugin.wasm
           node -e "new WebAssembly.Module(require('fs').readFileSync('../package/plugin.wasm'))"
-          cp plugin.toml ../package/
+          cp plugin.toml LICENSE.md ../package/
           mkdir ../package/assets
           cp README.md ../package/assets/description.md
       - name: Pack TradeCyclingCalcite and corresponding source

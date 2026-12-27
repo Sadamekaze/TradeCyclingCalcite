@@ -4,7 +4,7 @@ import calcite.kit.{Part, to_bytes}
 
 const CHANNEL: str = "trade_cycling:cycle_trades"
 
-@plugin(id: "trade_cycling", name: "Trade Cycling Bridge", version: "0.1.0")
+@plugin(id: "trade_cycling", name: "Trade Cycling Bridge", version: "0.1.1")
 pub struct TradeCycling {
     packets: Packets
     cycle: Cycle
