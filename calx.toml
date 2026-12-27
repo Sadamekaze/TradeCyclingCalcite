@@ -1,0 +1,7 @@
+[package]
+name = "trade_cycling"
+version = "0.1.0"
+allow_unsafe_modules = ["calcite.abi"]
+
+[dependencies]
+calcite = { path = "../calcite-upstream/plugins/sdk" }

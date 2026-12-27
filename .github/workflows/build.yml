@@ -1,0 +1,108 @@
+name: TradeCyclingCalcite CI
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ellipog/calcite
+          ref: 8a7319e9f9e9503530d47560c2dbed77cd7315ec
+          path: calcite-upstream
+          sparse-checkout: plugins/sdk
+          persist-credentials: false
+      - name: Validate package, plugin and tag versions
+        working-directory: plugin
+        run: |
+          python3 - <<'PY'
+          import os, re, tomllib, pathlib
+          def read(name):
+              return pathlib.Path(name).read_text()
+          m = tomllib.loads(read('plugin.toml'))
+          p = tomllib.loads(read('calx.toml'))['package']
+          assert m['id'] == p['name'] == 'trade_cycling'
+          assert m['version'] == p['version'] and re.fullmatch(r'\d+\.\d+\.\d+', m['version'])
+          assert f'version: "{m["version"]}"' in read('src/main/trade_cycling.calx')
+          if os.environ['GITHUB_REF_TYPE'] == 'tag':
+              assert os.environ['GITHUB_REF_NAME'] == 'v' + m['version']
+          PY
+      - name: Install Calx and WASM linker
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lld
+          curl -fsSL https://calxlang.com/install.sh | CALX_VERSION=0.1.0-nightly.202612220241 sh
+          echo "$HOME/.calx/bin" >> "$GITHUB_PATH"
+      - name: Build and validate WASM
+        working-directory: plugin
+        run: |
+          mkdir ../package ../dist
+          calx check src/main/trade_cycling.calx
+          calx build --target wasm32 --release src/main/trade_cycling.calx -o ../package/plugin.wasm
+          node -e "new WebAssembly.Module(require('fs').readFileSync('../package/plugin.wasm'))"
+          cp plugin.toml ../package/
+          mkdir ../package/assets
+          cp README.md ../package/assets/description.md
+      - name: Pack TradeCyclingCalcite and corresponding source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.0 -R ellipog/calcite -p calcite-linux-x64.tar.gz
+          echo 'd6717e69b3f5ecb3415af69c73c70150735ecbd6a17d256487d8bd3bf0dbe82a  calcite-linux-x64.tar.gz' | sha256sum -c -
+          mkdir runtime
+          tar -xzf calcite-linux-x64.tar.gz -C runtime
+          runtime/calcite/calcite --pack-plugin package
+          unzip -t package.calcite
+          mv package.calcite dist/trade_cycling.calcite
+          zip -qr dist/trade_cycling-source.zip plugin calcite-upstream/plugins/sdk calcite-upstream/plugins/LICENSE -x 'plugin/.git/*'
+          cd dist
+          sha256sum trade_cycling* > SHA256SUMS
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: trade_cycling
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: trade_cycling
+          path: dist
+      - name: Publish Trade Cycling Calcite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Trade Cycling Calcite $GITHUB_REF_NAME" --generate-notes \
+            --notes 'Install trade_cycling.calcite in the server plugins folder. Players use Max Henkel’s Trade Cycling mod to cycle offers. Vanilla clients can still join and trade.' \
+            trade_cycling.calcite trade_cycling-source.zip SHA256SUMS
+  studio:
+    needs: release
+    if: vars.CALCITE_STUDIO_ENABLED == 'true'
+    uses: ./.github/workflows/studio.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      CALCITE_CREATOR_KEY: ${{ secrets.CALCITE_CREATOR_KEY }}

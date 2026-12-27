@@ -1,0 +1,46 @@
+import calcite.{AbiError, CALL_KIND_MESSAGE, Connection, GlobalCtx, MESSAGE_TARGET_PLAYER, NetCtx, PROTOCOL_STATE_PLAY, Player, RegionCtx}
+import calcite.attrs.{message, plugin}
+import calcite.kit.{Part, to_bytes}
+
+const CHANNEL: str = "trade_cycling:cycle_trades"
+
+@plugin(id: "trade_cycling", name: "Trade Cycling Bridge", version: "0.1.0")
+pub struct TradeCycling {
+    packets: Packets
+    cycle: Cycle
+}
+
+pub struct Packets {}
+
+impl Part for Packets {
+    fn part_load(ctx: GlobalCtx) ! AbiError {
+        try ctx.channel_register(String(CHANNEL), 1u32 << PROTOCOL_STATE_PLAY)
+    }
+
+    fn part_call(token: u64, kind: u32, target: u64, data: List<u8>) -> i32? {
+        if kind != CALL_KIND_MESSAGE or target == u64(Cycle.channel()) { return none }
+        return match request(NetCtx { token: token }, data) {
+            ok => some(0),
+            err(e) => some(e.code),
+        }
+    }
+}
+
+fn request(ctx: NetCtx, data: List<u8>) ! AbiError {
+    if not data.is_empty() or (try ctx.custom_payload_channel()) != CHANNEL { return }
+    let player = try ctx.connection_player(Connection { raw: 0x0900000000000000 })
+    let cycle = Cycle { player: player.raw }
+    try ctx.message_send(MESSAGE_TARGET_PLAYER, player.raw, Cycle.channel(), to_bytes(cycle.to_nbt()), 0)
+}
+
+@message(region: "cycle_trades")
+pub struct Cycle {
+    player: u64
+}
+
+pub fn cycle_trades(ctx: RegionCtx, cycle: Cycle) ! AbiError {
+    let player = Player { raw: cycle.player }
+    let ok(merchant) = ctx.player_merchant(player) else return
+    if merchant.xp != 0 or merchant.flags & 3 != 3 { return }
+    try ctx.player_merchant_reset(player)
+}
