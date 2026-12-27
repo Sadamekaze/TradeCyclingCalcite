@@ -29,16 +29,16 @@ Use Calcite for protocol 779 with the merchant and custom payload APIs. The bund
 
 ## Build from source
 
-The SDK dependency in `calx.toml` points to the sibling Calcite checkout. Use the upstream SDK above. From this project directory, build and pack with Calx and the Calcite CLI.
+Install Calx nightly `0.1.0-nightly.202612220241` and LLVM's `wasm-ld`. Clone the Calcite SDK beside the plugin directory, then check and build the WASM module.
 
-```powershell
-New-Item -ItemType Directory -Force build/package | Out-Null
+```sh
+git clone https://github.com/ellipog/calcite.git ../calcite-upstream
+git -C ../calcite-upstream checkout --detach 8a7319e9f9e9503530d47560c2dbed77cd7315ec
 calx check src/main/trade_cycling.calx
-calx build --target wasm32 --release src/main/trade_cycling.calx -o build/package/plugin.wasm
-Copy-Item plugin.toml build/package/plugin.toml
-../../Calcite-Sever-Test-Plugins/calcite.exe --pack-plugin build/package
-Move-Item build/package.calcite build/trade_cycling.calcite -Force
+calx build --target wasm32 --release src/main/trade_cycling.calx -o plugin.wasm
 ```
+
+For a loose install, place `plugin.wasm` beside `plugin.toml` in `plugins/trade_cycling/`.
 
 ## Verification
 
@@ -47,7 +47,7 @@ Tested with the official Windows x64 build of Calcite v1.0.0 for Minecraft 26.4.
 
 ## Releases
 
-GitHub Actions builds every push to main and publishes a GitHub Release on a matching version tag, such as v0.1.0. Releases include the plugin bundle, source archive and SHA-256 checksums.
+Update the version in both TOML files and the Calx entry point, then push a matching `vX.Y.Z` tag. GitHub Actions builds and publishes the plugin bundle, source archive and SHA-256 checksums when the tag is pushed.
 
 For Calcite Studio, configure the repository secret CALCITE_CREATOR_KEY and set the repository variable CALCITE_STUDIO_ENABLED to true. The workflow submits the verified GitHub release for review. The Studio project is a compatibility plugin for the original mod.
 
